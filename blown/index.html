@@ -90,6 +90,7 @@ dd{margin:0}
     <button class="chip" id="c-res" aria-pressed="false">Restricted</button>
     <span class="sep"></span>
     <button class="chip edit" id="c-edit" aria-pressed="false">Edit pins</button>
+    <button class="chip" id="c-unp" aria-pressed="false">Unplaced names</button>
   </div>
   <div class="mapwrap">
     <div id="map"></div>
@@ -114,73 +115,94 @@ dd{margin:0}
 <script>
 /* name, aka, lat, lon, tier(1 famous..3 lesser), difficulty 0-3, crowd 0 rare 1 light 2 busy, seafloor, swell, kelp, hazard 0-2, restricted, type, note */
 const RAW=[
+["Boca Rio","",32.553,-117.1285,3,2,0,6,7,1,2,0,"M","Tijuana River mouth sandbars. Pollution is a serious, regular hazard."],
 ["Tijuana Sloughs","Sloughs",32.5552,-117.1345,1,3,0,9,9,2,2,0,"R","Big-wave reef far offshore. Check water quality: sewage closures are frequent."],
-["Boca Rio","",32.5530,-117.1285,3,2,0,6,7,1,2,0,"M","Tijuana River mouth sandbars. Pollution is a serious, regular hazard."],
 ["IB South Side","",32.5655,-117.1337,3,1,1,5,7,1,1,0,"B","Emptier peaks toward the estuary, south of Seacoast Drive."],
 ["Imperial Beach Pier","IB Pier",32.5797,-117.1354,1,1,2,5,7,1,1,0,"J","Sandbars both sides of the pier. Watch for water-quality closures."],
 ["Palm Avenue","",32.5842,-117.1343,3,1,1,5,7,1,1,0,"B","Jetty-groomed peaks at the north end of Imperial Beach."],
-["Silver Strand","The Strand",32.6340,-117.1442,2,1,1,4,6,1,0,0,"B","Long, open state beach. Shifting peaks and room to spread out."],
+["Silver Strand","The Strand",32.634,-117.1442,2,1,1,4,6,1,0,0,"B","Long, open state beach. Shifting peaks and room to spread out."],
+["Ralphs","",32.6662,-117.2442,2,3,0,9,8,6,2,1,"R","Powerful right at the tip of Point Loma. Reached by boat; the land is a Navy base."],
+["Donuts","",32.668,-117.223,3,2,0,7,6,3,2,1,"R","Boat access only near the bay entrance. Strong tidal currents."],
+["Gator Beach","",32.672,-117.1702,3,1,0,4,5,1,0,1,"B","Beach at the Navy amphibious base. Military access only."],
 ["Shipwreck","",32.6772,-117.1795,3,1,1,5,5,1,0,0,"B","Sandbar near the old Monte Carlo wreck, south of the Hotel del Coronado."],
 ["Coronado Beach","Central Beach",32.6835,-117.1878,2,0,1,4,5,1,0,0,"B","Gentle and south-facing. Best on summer south swells."],
+["Dolphin Tanks","",32.685,-117.2498,3,2,0,7,7,8,1,1,"R","Reef below the Navy research tanks. Boat or a very long paddle."],
+["Breakers Beach","",32.6895,-117.215,3,1,0,5,6,1,0,1,"B","Beach inside Naval Air Station North Island. Military access only."],
 ["North Beach Coronado","Dog Beach",32.6905,-117.1958,2,1,1,5,5,1,0,0,"B","Peaks by the Navy fence. Picks up more south swell than Central."],
-["Ralphs","",32.6662,-117.2442,2,3,0,9,8,6,2,1,"R","Powerful right at the tip of Point Loma. Reached by boat; the land is a Navy base."],
-["Dolphin Tanks","",32.6850,-117.2498,3,2,0,7,7,8,1,1,"R","Reef below the Navy research tanks. Boat or a very long paddle."],
+["Outlet","",32.693,-117.203,2,1,1,5,6,1,0,0,"S","Punchy, south-facing shorebreak by the Navy air station. Best on summer souths."],
 ["Chasm","",32.7005,-117.2548,3,2,0,7,7,8,1,0,"R","Remote reef south of New Break. Long walk and a cliff scramble."],
 ["New Break","",32.7095,-117.2567,2,2,1,8,8,8,1,0,"R","Quality reef below Sunset Cliffs Natural Park. The hike keeps it lighter."],
-["Garbage","Garbage Beach",32.7152,-117.2577,2,2,1,8,8,8,1,0,"R","Reef peaks below the Ladera Street stairs."],
-["Sub","Subs",32.7176,-117.2574,2,2,1,8,8,8,1,0,"R","Long reef walls just north of Garbage."],
-["Ab","Abs",32.7197,-117.2577,2,2,1,8,8,8,1,0,"R","Reef peak named for abalone. Handles winter size."],
-["Luscombs","Luscomb's Point",32.7237,-117.2582,2,2,1,8,8,7,1,0,"P","Right point off Sunset Cliffs. The cliff entry needs care."],
-["Rockslide","",32.7257,-117.2581,3,2,1,7,7,7,1,0,"R","Reef below a collapsed section of cliff."],
-["Osprey","",32.7292,-117.2578,3,2,1,7,7,6,1,0,"R","Reef off Osprey Street. Cliff or rope entry."],
-["Pappy's","",32.7332,-117.2582,3,2,1,7,7,6,1,0,"R","North Sunset Cliffs reef. Entry depends on the tide."],
+["South Ab","",32.7135,-117.257,3,2,0,8,8,8,1,0,"R","The quieter peak south of Ab."],
+["Ab","Abs",32.7152,-117.2572,2,2,1,8,8,8,1,0,"R","Reef peak named for abalone. Handles winter size."],
+["Sub","Subs",32.7172,-117.2572,2,2,1,8,8,8,1,0,"R","Long reef walls south of Garbage."],
+["South Garbage","Garbage Beach",32.7192,-117.2575,2,2,1,8,8,8,1,0,"R","Long lefts and a good right below the Ladera Street stairs."],
+["North Garbage","",32.7208,-117.2577,2,2,1,8,8,8,1,0,"R","Long rights and a fast left, by the metal staircase."],
+["Lizards","",32.7225,-117.258,3,2,0,7,7,7,1,0,"R","Lightly surfed reef between Rockslide and Garbage."],
+["Rockslide","",32.724,-117.2582,3,2,1,7,7,7,1,0,"R","Reef below a collapsed section of cliff."],
+["Luscombs","Luscomb's Point",32.7255,-117.2585,2,2,1,8,8,7,1,0,"P","Right point at the end of Hill Street. The cliff entry needs care."],
+["Needles Eye","",32.727,-117.2583,3,2,0,7,7,6,1,0,"R","Reef by the rock arch. Tricky cliff access."],
+["Indicator","",32.7285,-117.2582,3,2,1,7,7,6,1,0,"R","Outer reef that shows the sets before they reach the cliffs."],
+["No Surf","",32.73,-117.2583,3,1,1,7,7,6,1,0,"R","Pocket beach south of Osprey. The name is a joke; there is surf."],
+["Bird Sh*t","",32.7318,-117.2585,3,2,1,7,7,6,1,0,"R","Reef by the guano-covered rock. The name is the locals', not ours."],
+["Osprey","",32.7338,-117.258,3,2,1,7,7,6,1,0,"R","Reef off Osprey Street. Cliff or rope entry."],
+["Pescadero","Pesky",32.7398,-117.2572,3,1,1,6,7,5,1,0,"R","Northernmost Sunset Cliffs reef, off Pescadero Avenue."],
 ["Ocean Beach Pier","OB Pier",32.7492,-117.2557,1,1,2,6,7,3,1,0,"J","Sand and reef beside the pier. Busy all year."],
-["Avalanche","",32.7520,-117.2538,3,1,2,5,7,2,0,0,"B","Ocean Beach peak north of the pier."],
+["Avalanche","",32.752,-117.2538,3,1,2,5,7,2,0,0,"B","Ocean Beach peak north of the pier."],
 ["OB Jetty","Dog Beach",32.7557,-117.2537,2,1,2,6,7,2,0,0,"J","Jetty sandbars at the San Diego River mouth. Runoff after rain."],
 ["South Mission Jetty","South Mission",32.7602,-117.2547,2,1,2,6,6,2,0,0,"J","Wedging peaks beside the channel jetty."],
 ["Mission Beach","",32.7705,-117.2537,2,0,2,4,6,2,0,0,"B","Long sand beach by Belmont Park. Full of swimmers in summer."],
+["El Carmel Point","",32.7742,-117.2532,3,0,2,4,6,2,0,0,"B","Mission Beach peak at El Carmel Place."],
+["Santa Clara Court","",32.7825,-117.2545,3,0,2,4,6,2,0,0,"B","North Mission Beach peak at Santa Clara Place."],
 ["PB Drive","Pacific Beach Drive",32.7872,-117.2557,3,0,2,4,6,2,0,0,"B","Beach break where Mission Beach meets Pacific Beach."],
 ["Crystal Pier","The Pier",32.7965,-117.2575,1,1,2,4,6,2,1,0,"J","Sandbars beside the pilings. The best shape in central PB."],
+["Diamond Street","",32.7985,-117.258,3,0,2,4,6,2,0,0,"B","Pacific Beach peak just north of Crystal Pier."],
 ["Law Street","Law",32.8018,-117.2592,2,0,2,4,6,3,0,0,"B","Easygoing sandbar peaks at the north end of PB."],
 ["Tourmaline","Tourmo",32.8045,-117.2625,1,0,2,6,6,6,0,0,"R","Soft longboard wave in a city surfing park. Friendly crowd of every age."],
 ["Old Man's (Tourmaline)","",32.8056,-117.2652,3,0,2,6,6,6,0,0,"R","Mellow outside peak between Tourmaline and the Point."],
-["PB Point","The Point",32.8076,-117.2700,2,1,1,8,7,6,1,0,"P","Long rolling rights. The paddle thins the crowd."],
+["PB Point","The Point",32.8076,-117.27,2,1,1,8,7,6,1,0,"P","Long rolling rights. The paddle thins the crowd."],
 ["South Bird","",32.8136,-117.2749,3,1,1,8,7,8,1,0,"R","Reef peak south of the rock. Kelp keeps it smooth."],
 ["Bird Rock","",32.8146,-117.2754,2,1,1,8,7,8,1,0,"R","Reef peaks either side of the rock. The stairs are sometimes closed."],
 ["North Bird","",32.8157,-117.2759,3,2,1,8,7,8,1,0,"R","Faster peak north of the rock."],
-["Sun Gold Point","",32.8190,-117.2772,3,2,0,7,7,7,1,0,"R","Reef off Camino de la Costa. Rocky entry."],
+["Sun Gold Point","",32.819,-117.2772,3,2,0,7,7,7,1,0,"R","Reef off Camino de la Costa. Rocky entry."],
 ["Hermosa","",32.8215,-117.2785,3,2,0,7,7,7,1,0,"R","Reef near Hermosa Terrace. Lightly surfed."],
 ["Big Rock","",32.8262,-117.2808,2,3,1,9,8,7,2,0,"R","Short, hollow left over a very shallow shelf."],
 ["Simmons","",32.8288,-117.2822,3,2,1,8,8,7,1,0,"R","Reef on the south side of Windansea."],
+["Middles (Windansea)","",32.8293,-117.2826,3,2,1,8,8,7,1,0,"R","Reef between Simmons and the main Windansea peak."],
 ["Windansea","",32.8298,-117.2826,1,2,2,9,9,7,1,0,"R","La Jolla's best-known reef peak, with the surf shack on the beach."],
-["Little Point","",32.8320,-117.2824,3,2,1,8,8,6,1,0,"R","Reef just north of Windansea."],
+["Turtles (Windansea)","",32.8311,-117.2826,3,2,1,8,8,6,1,0,"R","Reef peak just north of Windansea."],
+["Little Point","",32.832,-117.2824,3,2,1,8,8,6,1,0,"R","Reef just north of Windansea."],
+["Outside Marine Street","",32.8372,-117.2848,3,3,0,8,8,4,2,0,"R","Outer reef off Marine Street. Powerful and rarely surfed."],
 ["Marine Street","Marine",32.8375,-117.2822,2,2,1,5,7,4,2,0,"S","Heavy shorebreak. A bodysurfing and bodyboard beach."],
 ["Horseshoe","Shoe",32.8415,-117.2829,2,3,1,9,8,5,2,0,"R","Heavy, hollow reef peak on bigger winter swells."],
-["Hospitals","Hospital Point",32.8450,-117.2816,3,2,1,7,7,5,1,0,"R","Reef off Coast Boulevard. Quieter than its neighbors."],
+["Hospitals","Hospital Point",32.845,-117.2816,3,2,1,7,7,5,1,0,"R","Reef off Coast Boulevard. Quieter than its neighbors."],
 ["Rockpile","",32.8466,-117.2795,3,2,0,7,7,4,1,0,"R","Reef near Casa cove. Needs size."],
-["Boomer","",32.8500,-117.2752,2,2,1,6,6,3,2,0,"S","Bodysurfing only. A hard-breaking wave over rock."],
+["Boomer","",32.85,-117.2752,2,2,1,6,6,3,2,0,"S","Bodysurfing only. A hard-breaking wave over rock."],
 ["La Jolla Cove","The Cove",32.8522,-117.2738,2,3,0,8,3,4,2,0,"P","Big-wave left that only breaks on the largest winter swells."],
 ["La Jolla Shores","Shores",32.8578,-117.2594,1,0,2,4,5,2,1,0,"B","Soft waves over sand. Where the county learns to surf."],
 ["Scripps Pier","Scripps",32.8663,-117.2562,1,1,2,6,7,2,1,0,"J","Sandbars both sides of the research pier."],
-["Black's: South Peak","",32.8772,-117.2540,3,2,2,10,10,2,2,0,"B","The southern canyon-fed peak, nearest the canyon road."],
+["North Scripps","",32.8702,-117.2545,3,1,1,6,7,2,0,0,"B","Sandbars north of the pier, toward Black's."],
+["Black's: South Peak","",32.8772,-117.254,3,2,2,10,10,2,2,0,"B","The southern canyon-fed peak, nearest the canyon road."],
 ["Black's Beach","Blacks",32.8797,-117.2542,1,2,2,10,10,2,2,0,"B","Canyon-focused power. The heaviest beach break in the county."],
 ["Black's: North Peak","",32.8826,-117.2545,3,2,1,9,10,2,2,0,"B","Northern peak below the glider port trail."],
 ["Torrey Pines","",32.9332,-117.2608,2,1,1,5,7,2,0,0,"B","Long state beach with shifting peaks and space."],
+["North Torrey Pines","",32.94,-117.2622,3,1,1,5,7,2,0,0,"B","Beach break by the lagoon mouth at the north lot."],
 ["11th Street","",32.9552,-117.2692,3,1,1,5,6,3,0,0,"B","Del Mar beach break, with reef showing on lower tides."],
 ["15th Street","Del Mar",32.9592,-117.2697,1,1,2,6,6,3,0,0,"R","Del Mar's main peak, over sand and reef."],
 ["Del Mar Rivermouth","Rivermouth",32.9737,-117.2712,2,1,1,6,6,2,1,0,"M","Sandbars at the San Dieguito River. Runoff after rain."],
 ["Seascape","",32.9832,-117.2732,3,1,1,5,6,3,0,0,"B","Solana Beach stair access. Peaks under the bluffs."],
 ["Fletcher Cove","Pillbox",32.9912,-117.2747,2,1,1,5,6,3,0,0,"B","Solana Beach's main beach. Sand over reef."],
+["Cherry Hill","",32.9942,-117.276,3,1,1,6,6,4,0,0,"R","Solana Beach reef north of Fletcher Cove."],
+["Tide Park","",32.9965,-117.2772,3,1,1,7,6,5,0,0,"R","Solana Beach stairs to a reef cove south of Tabletops."],
 ["Tabletops","",32.9985,-117.2782,2,2,1,8,7,5,1,0,"R","Flat reef shelf with a fast right. Low tide exposes rock."],
 ["Seaside Reef","Seaside",33.0022,-117.2795,1,2,2,8,8,5,1,0,"R","Punchy reef peak with a competitive lineup."],
-["Georges","",33.0080,-117.2812,3,1,1,5,6,3,0,0,"B","Beach break along Cardiff's restaurant row."],
+["Georges","",33.008,-117.2812,3,1,1,5,6,3,0,0,"B","Beach break along Cardiff's restaurant row."],
 ["Suckouts","",33.0138,-117.2833,3,2,1,8,7,4,2,0,"R","Shallow, hollow section of Cardiff Reef at low tide."],
 ["Cardiff Reef","",33.0152,-117.2838,1,1,2,8,7,4,0,0,"R","Long, friendly reef waves. A longboard favorite."],
 ["Tippers","",33.0225,-117.2866,3,1,1,6,6,4,0,0,"R","Reef below the south end of the San Elijo campground."],
 ["Turtles","",33.0243,-117.2872,3,1,1,6,6,4,0,0,"R","Campground reef between Tippers and Pipes."],
-["Pipes","",33.0268,-117.2880,1,1,2,7,7,4,0,0,"R","Reef and sand peaks at the campground's north end."],
+["Pipes","",33.0268,-117.288,1,1,2,7,7,4,0,0,"R","Reef and sand peaks at the campground's north end."],
 ["Traps","",33.0295,-117.2892,3,1,1,6,6,4,0,0,"R","Reef between Pipes and Swami's."],
-["Swami's","",33.0347,-117.2930,1,2,2,9,9,5,1,0,"P","Classic right reef point below the temple. Crowded when good."],
+["Swami's","",33.0347,-117.293,1,2,2,9,9,5,1,0,"P","Classic right reef point below the temple. Crowded when good."],
 ["Boneyard","",33.0377,-117.2962,3,2,0,7,7,4,1,0,"R","Reef north of Swami's, reached along the beach at lower tides."],
 ["D Street","",33.0452,-117.2987,2,1,2,6,7,3,0,0,"B","Encinitas beach break with a local crew."],
 ["Moonlight Beach","Moonlight",33.0478,-117.2992,2,0,2,4,6,2,0,0,"B","Family beach with gentle peaks."],
@@ -188,26 +210,28 @@ const RAW=[
 ["Beacon's","Beacons",33.0647,-117.3053,1,1,2,7,7,4,0,0,"R","Mellow reef and sand peaks below a switchback trail."],
 ["Grandview","",33.0762,-117.3108,2,1,1,6,7,3,0,0,"B","Leucadia stair access. Peaks spread along the bluff."],
 ["Ponto","Ponto Jetties",33.0868,-117.3138,1,1,2,6,7,2,0,0,"J","Jetty-groomed peaks at Batiquitos Lagoon."],
-["South Carlsbad Campground","",33.1040,-117.3212,3,1,1,5,7,2,0,0,"B","Miles of peaks below the campground bluffs."],
+["South Carlsbad Campground","",33.104,-117.3212,3,1,1,5,7,2,0,0,"B","Miles of peaks below the campground bluffs."],
 ["Terramar","",33.1292,-117.3362,2,1,1,7,7,4,0,0,"R","Soft reef point. Good for longboards."],
 ["Warm Water Jetty","",33.1387,-117.3402,2,1,2,6,7,2,0,0,"J","Peaks beside the power plant outfall jetty."],
-["Tamarack","",33.1470,-117.3462,1,0,2,5,7,2,0,0,"J","Carlsbad's main break, beside the lagoon jetties."],
+["Tamarack","",33.147,-117.3462,1,0,2,5,7,2,0,0,"J","Carlsbad's main break, beside the lagoon jetties."],
 ["Pine Avenue","",33.1562,-117.3522,3,1,1,5,7,2,0,0,"B","Carlsbad Village beach break."],
 ["Cassidy Street","",33.1702,-117.3632,3,1,1,5,7,2,0,0,"B","South Oceanside peaks at a street-end stairway."],
 ["Buccaneer Beach","",33.1742,-117.3662,3,1,1,5,7,2,0,0,"B","Small south Oceanside beach with a park."],
 ["Wisconsin Avenue","",33.1872,-117.3792,3,1,1,5,7,2,0,0,"B","Beach break south of the Oceanside pier."],
+["Tyson Street","",33.192,-117.384,3,1,2,6,8,2,0,0,"B","Oceanside peak just south of the pier."],
 ["Oceanside Pier","",33.1937,-117.3855,1,1,2,6,8,2,1,0,"J","Sandbars both sides. Picks up plenty of swell."],
 ["Oceanside Harbor","South Jetty",33.2042,-117.3952,1,1,2,7,8,2,0,0,"J","Jetty-shaped wedges. A swell magnet."],
 ["DMJ","Del Mar Jetty",33.2135,-117.4025,3,2,0,7,8,2,1,1,"J","Jetty break on Camp Pendleton. Military access only."],
-["Trails","San Onofre Bluffs",33.3500,-117.5352,2,1,1,5,7,3,0,0,"B","Numbered bluff trails down to quiet beach break."],
+["Trails","San Onofre Bluffs",33.35,-117.5352,2,1,1,5,7,3,0,0,"B","Numbered bluff trails down to quiet beach break."],
 ["Dogpatch","",33.3712,-117.5628,3,0,2,6,6,4,0,0,"R","The gentlest end of San Onofre. Beginners welcome."],
-["Old Man's","San Onofre, San O",33.3727,-117.5660,1,0,2,7,6,4,0,0,"R","Slow, rolling longboard reef with a tailgate culture."],
+["Old Man's","San Onofre, San O",33.3727,-117.566,1,0,2,7,6,4,0,0,"R","Slow, rolling longboard reef with a tailgate culture."],
 ["The Point (San Onofre)","",33.3745,-117.5692,3,1,2,7,7,4,0,0,"R","San Onofre's faster north end."],
 ["Church","Churches",33.3782,-117.5772,2,1,1,8,7,4,0,0,"P","Long cobble point rights between San Onofre and Trestles."],
 ["Middles","",33.3802,-117.5832,3,1,1,8,8,4,0,0,"R","Cobble peak between Church and Lowers."],
 ["Lower Trestles","Lowers",33.3822,-117.5886,1,2,2,10,9,4,0,0,"R","Cobblestone point with a world-class peak. A long walk in."],
 ["Upper Trestles","Uppers",33.3848,-117.5937,1,2,2,9,9,4,0,0,"P","Long rights over cobble near the county line."]
 ];
+const UNPLACED=["Hogans", "Windamere", "Jacuzzis", "Bus Stops", "Dabbers", "Devil Slides", "Devils", "Dutches", "Emery's Left", "Green Wall", "H's", "Hennemans", "Ian's Reef", "Kings Bay", "Little Makaha", "Little Tahitis", "Little Waimea", "Pianos", "Pickleweed Point", "Sea Bluff", "Stretchmark Beach", "Tomato Patch", "Uncle Cliffy's", "Vietors", "Barney's", "Bamboo Trees", "85's", "Pappy's"];
 const TYPE={B:"Beach break",R:"Reef break",P:"Point break",J:"Pier or jetty break",M:"Rivermouth",S:"Shorebreak"};
 const DIFF=["Beginner","Intermediate","Advanced","Expert"],DCOL=["#5aae9c","#4f8fc9","#dd9a45","#c8553d"],CROWD=["Rare","Light","Busy"];
 const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
@@ -220,7 +244,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(edits))}catch(e){}}
 applyEdits();
 
 const W={sf:.45,sw:.40,kp:.15},WN={sf:"Sea floor",sw:"Swell",kp:"Kelp"};
-const st={rating:true,sat:false,crowd:false,haz:false,res:false,edit:false,sel:null,use:{sf:true,sw:true,kp:true}};
+const st={rating:true,sat:false,crowd:false,haz:false,res:false,edit:false,unp:false,sel:null,use:{sf:true,sw:true,kp:true}};
 function q(s){let a=0,w=0;for(const k in W)if(st.use[k]){a+=s[k]*W[k];w+=W[k]}return w?a/w:null}
 function fc(){return{type:"FeatureCollection",features:spots.map(s=>{const v=q(s);return{type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{id:s.id,name:s.name,t:s.t,d:s.d,c:s.c,hz:s.hz,qs:v==null?"":v.toFixed(1)}}})}}
 const $=id=>document.getElementById(id);
@@ -283,7 +307,7 @@ function refresh(){
   $("app").classList.toggle("editing",st.edit);
   sheet();marker();
 }
-function select(id){st.sel=id;refresh()}
+function select(id){st.sel=id;if(id){st.unp=false;$("c-unp").setAttribute("aria-pressed",false)}refresh()}
 
 let mk=null;
 function marker(){const s=spots.find(x=>x.id===st.sel);
@@ -291,8 +315,13 @@ function marker(){const s=spots.find(x=>x.id===st.sel);
     mk.setLngLat([s.lon,s.lat]).addTo(map)}
   else if(mk){mk.remove()}}
 
-function sheet(){const el=$("sheet"),s=spots.find(x=>x.id===st.sel);if(!s){el.classList.remove("open");return}
-  const v=q(s),stamp=s.r?"Blown, but fenced":s.t===1?"Thoroughly blown":s.t===2?"Blown":"Blown, allegedly";
+function sheet(){const el=$("sheet"),s=spots.find(x=>x.id===st.sel);
+  if(st.unp){const left=UNPLACED.filter(n=>!spots.some(x=>x.name===n));
+    el.innerHTML='<button class="x" id="sx" aria-label="Close">&times;</button><h2>Not blown yet</h2><p class="aka">'+left.length+' names found online with no confirmed location</p><p class="conf">Know where one breaks? Move the map until the red crosshair sits on it, then tap Place.</p><div id="ul" style="display:grid;gap:6px;margin-top:12px"></div>';
+    const ul=el.querySelector("#ul");left.forEach(n=>{const r=document.createElement("div");r.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #d9e4ee;padding:4px 0";const t=document.createElement("span");t.textContent=n;const b=document.createElement("button");b.textContent="Place";b.className="chip";b.onclick=()=>addSpot(n);r.appendChild(t);r.appendChild(b);ul.appendChild(r)});
+    el.classList.add("open");$("sx").onclick=()=>{st.unp=false;$("c-unp").setAttribute("aria-pressed",false);refresh()};return}
+  if(!s){el.classList.remove("open");return}
+  const v=q(s),stamp=s.user?"Blown by you":s.r?"Blown, but fenced":s.t===1?"Thoroughly blown":s.t===2?"Blown":"Blown, allegedly";
   const bars=Object.keys(W).map(k=>'<button class="b'+(st.use[k]?"":" off")+'" data-k="'+k+'" aria-pressed="'+st.use[k]+'" title="Tap to include or leave out of the score"><span>'+WN[k]+'</span><u><s style="width:'+s[k]*10+'%"></s></u><span>'+s[k]+'</span></button>').join("");
   const qt=!st.rating?'<div><div class="cap">Quality</div><div style="font-size:.85rem;color:#5f7892">Rating is off</div></div>':v==null?'<div><div class="cap">Quality</div><div style="font-size:.85rem;color:#5f7892">Tap a bar to score</div></div>':'<div><div class="cap">Quality</div><div class="big">'+v.toFixed(1)+'<small> /10</small></div></div>';
   el.innerHTML='<button class="x" id="sx" aria-label="Close">&times;</button><h2></h2>'+(s.aka?'<p class="aka"></p>':'')+
@@ -307,7 +336,9 @@ function sheet(){const el=$("sheet"),s=spots.find(x=>x.id===st.sel);if(!s){el.cl
 }
 
 [["rating","c-rating"],["sat","c-sat"],["crowd","c-crowd"],["haz","c-haz"],["res","c-res"],["edit","c-edit"]].forEach(a=>{$(a[1]).addEventListener("click",()=>{st[a[0]]=!st[a[0]];$(a[1]).setAttribute("aria-pressed",st[a[0]]);refresh()})});
-$("e-add").onclick=()=>{const c=map.getCenter(),n=($("newname").value||"New spot").trim(),id="u-"+slug(n)+"-"+Date.now().toString(36);edits.added.push({id:id,name:n,aka:"",lat:+c.lat.toFixed(6),lon:+c.lng.toFixed(6),t:3,d:1,c:0,sf:5,sw:5,kp:5,hz:0,r:0,type:"",note:"",user:1});save();applyEdits();$("newname").value="";select(id);status()};
+function addSpot(n){const c=map.getCenter(),id="u-"+slug(n)+"-"+Date.now().toString(36);edits.added.push({id:id,name:n,aka:"",lat:+c.lat.toFixed(6),lon:+c.lng.toFixed(6),t:3,d:1,c:0,sf:5,sw:5,kp:5,hz:0,r:0,type:"",note:"",user:1});save();applyEdits();select(id);status()}
+$("e-add").onclick=()=>{addSpot(($("newname").value||"New spot").trim());$("newname").value=""};
+$("c-unp").addEventListener("click",()=>{st.unp=!st.unp;$("c-unp").setAttribute("aria-pressed",st.unp);if(st.unp){st.sel=null;st.edit=true;$("c-edit").setAttribute("aria-pressed",true)}refresh()});
 $("e-del").onclick=()=>{if(!st.sel)return;edits.gone.push(st.sel);save();applyEdits();select(null);status()};
 $("e-reset").onclick=()=>{edits={moved:{},added:[],gone:[]};save();applyEdits();select(null);status()};
 $("e-copy").onclick=()=>{const out=JSON.stringify(spots.map(s=>({name:s.name,aka:s.aka,lat:+s.lat.toFixed(6),lon:+s.lon.toFixed(6),tier:s.t,difficulty:s.d,crowd:s.c,moved:!!s.moved,added:!!s.user})),null,1),ta=$("e-out"),b=$("e-copy");
