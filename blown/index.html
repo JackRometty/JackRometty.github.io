@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blown: A San Diego Surf Atlas</title>
+<meta name="description" content="A reference map of San Diego County surf breaks. Don't blow the spot. (Too late.)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Karla:wght@400;500;700&family=Newsreader:ital,opsz,wght@0,6..72,600;1,6..72,400&family=Special+Elite&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+/* Layout: the map is the page. A slim paper header and one row of controls on top; a bottom sheet for the selected break. Watercolor on white paper, single theme. */
+:root{color-scheme:light;--paper:#fdfdfb;--ink:#1f3550;--ink-soft:#5f7892;--line:#d9e4ee;--wash:#e1eef8;--wash-deep:#9cc4e6;--pool:#5f9bd0;--stamp:#c24a34;
+--d0:#5aae9c;--d1:#4f8fc9;--d2:#dd9a45;--d3:#c8553d;--display:"Newsreader",Georgia,serif;--body:"Karla","Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.4}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--pool);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.app{height:100%;display:flex;flex-direction:column}
+header{display:flex;align-items:baseline;gap:10px;padding:10px 14px 6px;flex-wrap:wrap}
+h1{font-family:var(--display);font-weight:600;font-size:1.9rem;line-height:1;margin:0;letter-spacing:-.02em}
+h1 span{color:var(--pool)}
+.sub{font-family:var(--display);font-style:italic;color:var(--ink-soft);font-size:.95rem;margin:0}
+.tag{margin:0 0 0 auto;font-family:"Special Elite",ui-monospace,monospace;font-size:.72rem;color:var(--stamp);border:1.5px solid var(--stamp);padding:4px 7px 2px;border-radius:3px;transform:rotate(-2deg);opacity:.85;white-space:nowrap}
+.controls{display:flex;gap:7px;align-items:center;padding:6px 14px 10px;overflow-x:auto;border-bottom:1px solid var(--line);scrollbar-width:none}
+.controls::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:6px 12px;font-size:.86rem;cursor:pointer;min-height:36px;white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--wash);border-color:var(--wash-deep);font-weight:500}
+.chip.rate[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip.edit[aria-pressed="true"]{background:var(--stamp);border-color:var(--stamp);color:#fff}
+.sep{flex:none;width:1px;height:22px;background:var(--line)}
+.mapwrap{position:relative;flex:1;min-height:0}
+#map{position:absolute;inset:0;background:var(--wash)}
+.grain{position:absolute;inset:0;pointer-events:none;z-index:1;mix-blend-mode:multiply;opacity:.6;
+background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='420'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.011' numOctaves='3' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .66 0 0 0 0 .82 0 0 0 0 .96 1.5 0 0 0 -.52'/></filter><rect width='420' height='420' filter='url(%23n)'/></svg>"),url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .2 0 0 0 0 .28 0 0 0 0 .38 0 0 0 .1 0'/></filter><rect width='160' height='160' filter='url(%23g)'/></svg>")}
+.grain.off{display:none}
+.status{position:absolute;left:10px;top:10px;z-index:2;background:rgba(253,253,251,.92);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:.78rem;color:var(--ink-soft)}
+.cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;z-index:2;pointer-events:none;display:none}
+.cross::before,.cross::after{content:"";position:absolute;background:var(--stamp)}
+.cross::before{left:12px;top:0;width:2px;height:26px}.cross::after{top:12px;left:0;height:2px;width:26px}
+.editing .cross{display:block}
+.editbar{position:absolute;left:10px;right:10px;top:46px;z-index:2;display:none;gap:7px;flex-wrap:wrap;background:rgba(253,253,251,.95);border:1px solid var(--line);border-radius:8px;padding:8px}
+.editing .editbar{display:flex}
+.editbar input{flex:1;min-width:120px;border:1px solid var(--line);border-radius:6px;padding:6px 9px;background:#fff}
+.editbar button{border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:6px 10px;font-size:.84rem;cursor:pointer}
+.editbar p{margin:0;width:100%;font-size:.78rem;color:var(--ink-soft)}
+.editbar textarea{width:100%;height:90px;font:12px ui-monospace,monospace;display:none}
+.fail{position:absolute;inset:0;z-index:3;display:none;align-items:center;justify-content:center;padding:24px;text-align:center;background:var(--paper)}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:4;background:var(--paper);border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -6px 24px rgba(31,53,80,.12);padding:14px 16px 18px;max-height:58%;overflow:auto;display:none}
+@media (min-width:760px){.sheet{left:auto;right:14px;bottom:14px;width:380px;border:1px solid var(--line);border-radius:10px;max-height:calc(100% - 28px)}}
+.sheet.open{display:block}
+.x{position:absolute;right:8px;top:6px;border:0;background:none;font-size:1.5rem;line-height:1;cursor:pointer;padding:6px 10px;color:var(--ink-soft)}
+.sheet h2{font-family:var(--display);font-weight:600;font-size:1.6rem;line-height:1.05;margin:0 34px 0 0;text-wrap:balance}
+.aka{font-family:var(--display);font-style:italic;color:var(--ink-soft);margin:2px 0 0}
+.meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0 0}
+.pill{display:inline-block;border-radius:999px;padding:3px 11px;font-size:.82rem;font-weight:700;color:#fff}
+.badge{font-size:.78rem;border:1px solid var(--stamp);color:var(--stamp);border-radius:999px;padding:2px 9px}
+.stamp{font-family:"Special Elite",ui-monospace,monospace;color:var(--stamp);border:2px solid var(--stamp);border-radius:4px;padding:5px 8px 2px;font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;transform:rotate(3deg);opacity:.82;margin-left:auto}
+.scores{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;margin:12px 0 0;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.big{font-family:var(--display);font-weight:600;font-size:2.4rem;line-height:1;font-variant-numeric:tabular-nums}
+.big small{font-size:.95rem;color:var(--ink-soft)}
+.cap{font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft)}
+.bars{display:grid;gap:5px}
+.b{display:grid;grid-template-columns:70px 1fr 20px;gap:8px;align-items:center;font-size:.8rem;font-variant-numeric:tabular-nums;border:0;background:none;padding:0;text-align:left;cursor:pointer}
+.b u{display:block;height:7px;border-radius:4px;background:var(--wash);overflow:hidden}
+.b u s{display:block;height:100%;background:var(--pool)}
+.b.off{opacity:.35}
+.note{font-family:var(--display);font-size:1.05rem;line-height:1.4;margin:12px 0 0}
+dl{display:grid;grid-template-columns:70px 1fr;gap:5px 12px;margin:10px 0 0;font-size:.9rem}
+dt{color:var(--ink-soft);font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;padding-top:3px}
+dd{margin:0}
+.conf{margin:12px 0 0;font-size:.78rem;color:var(--ink-soft);border-left:3px solid var(--wash-deep);padding-left:9px}
+.maplibregl-ctrl-attrib{font-size:10px}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header>
+    <h1>Blown<span>.</span></h1>
+    <p class="sub">A San Diego Surf Atlas</p>
+    <p class="tag">Don't blow the spot. (Too late.)</p>
+  </header>
+  <div class="controls" role="toolbar" aria-label="Map controls">
+    <button class="chip rate" id="c-rating" aria-pressed="true">Rating</button>
+    <span class="sep"></span>
+    <button class="chip" id="c-sat" aria-pressed="false">Satellite</button>
+    <button class="chip" id="c-crowd" aria-pressed="false">Crowd</button>
+    <button class="chip" id="c-haz" aria-pressed="false">Hazards</button>
+    <button class="chip" id="c-res" aria-pressed="false">Restricted</button>
+    <span class="sep"></span>
+    <button class="chip edit" id="c-edit" aria-pressed="false">Edit pins</button>
+  </div>
+  <div class="mapwrap">
+    <div id="map"></div>
+    <div class="grain" id="grain"></div>
+    <div class="status" id="status">Loading map</div>
+    <div class="cross"></div>
+    <div class="editbar">
+      <p>Tap a spot, then drag the red pin to where it really breaks. Or add one at the crosshair.</p>
+      <input id="newname" placeholder="Name for a new spot" aria-label="Name for a new spot">
+      <button id="e-add">Add at crosshair</button>
+      <button id="e-del">Delete selected</button>
+      <button id="e-copy">Copy spot data</button>
+      <button id="e-reset">Undo my edits</button>
+      <textarea id="e-out" aria-label="Spot data" readonly></textarea>
+    </div>
+    <div class="fail" id="fail"><p>The map could not load here. Open this file in a regular browser such as Safari or Chrome, with an internet connection.</p></div>
+    <aside class="sheet" id="sheet" aria-live="polite"></aside>
+  </div>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+/* name, aka, lat, lon, tier(1 famous..3 lesser), difficulty 0-3, crowd 0 rare 1 light 2 busy, seafloor, swell, kelp, hazard 0-2, restricted, type, note */
+const RAW=[
+["Tijuana Sloughs","Sloughs",32.5552,-117.1345,1,3,0,9,9,2,2,0,"R","Big-wave reef far offshore. Check water quality: sewage closures are frequent."],
+["Boca Rio","",32.5530,-117.1285,3,2,0,6,7,1,2,0,"M","Tijuana River mouth sandbars. Pollution is a serious, regular hazard."],
+["IB South Side","",32.5655,-117.1337,3,1,1,5,7,1,1,0,"B","Emptier peaks toward the estuary, south of Seacoast Drive."],
+["Imperial Beach Pier","IB Pier",32.5797,-117.1354,1,1,2,5,7,1,1,0,"J","Sandbars both sides of the pier. Watch for water-quality closures."],
+["Palm Avenue","",32.5842,-117.1343,3,1,1,5,7,1,1,0,"B","Jetty-groomed peaks at the north end of Imperial Beach."],
+["Silver Strand","The Strand",32.6340,-117.1442,2,1,1,4,6,1,0,0,"B","Long, open state beach. Shifting peaks and room to spread out."],
+["Shipwreck","",32.6772,-117.1795,3,1,1,5,5,1,0,0,"B","Sandbar near the old Monte Carlo wreck, south of the Hotel del Coronado."],
+["Coronado Beach","Central Beach",32.6835,-117.1878,2,0,1,4,5,1,0,0,"B","Gentle and south-facing. Best on summer south swells."],
+["North Beach Coronado","Dog Beach",32.6905,-117.1958,2,1,1,5,5,1,0,0,"B","Peaks by the Navy fence. Picks up more south swell than Central."],
+["Ralphs","",32.6662,-117.2442,2,3,0,9,8,6,2,1,"R","Powerful right at the tip of Point Loma. Reached by boat; the land is a Navy base."],
+["Dolphin Tanks","",32.6850,-117.2498,3,2,0,7,7,8,1,1,"R","Reef below the Navy research tanks. Boat or a very long paddle."],
+["Chasm","",32.7005,-117.2548,3,2,0,7,7,8,1,0,"R","Remote reef south of New Break. Long walk and a cliff scramble."],
+["New Break","",32.7095,-117.2567,2,2,1,8,8,8,1,0,"R","Quality reef below Sunset Cliffs Natural Park. The hike keeps it lighter."],
+["Garbage","Garbage Beach",32.7152,-117.2577,2,2,1,8,8,8,1,0,"R","Reef peaks below the Ladera Street stairs."],
+["Sub","Subs",32.7176,-117.2574,2,2,1,8,8,8,1,0,"R","Long reef walls just north of Garbage."],
+["Ab","Abs",32.7197,-117.2577,2,2,1,8,8,8,1,0,"R","Reef peak named for abalone. Handles winter size."],
+["Luscombs","Luscomb's Point",32.7237,-117.2582,2,2,1,8,8,7,1,0,"P","Right point off Sunset Cliffs. The cliff entry needs care."],
+["Rockslide","",32.7257,-117.2581,3,2,1,7,7,7,1,0,"R","Reef below a collapsed section of cliff."],
+["Osprey","",32.7292,-117.2578,3,2,1,7,7,6,1,0,"R","Reef off Osprey Street. Cliff or rope entry."],
+["Pappy's","",32.7332,-117.2582,3,2,1,7,7,6,1,0,"R","North Sunset Cliffs reef. Entry depends on the tide."],
+["Ocean Beach Pier","OB Pier",32.7492,-117.2557,1,1,2,6,7,3,1,0,"J","Sand and reef beside the pier. Busy all year."],
+["Avalanche","",32.7520,-117.2538,3,1,2,5,7,2,0,0,"B","Ocean Beach peak north of the pier."],
+["OB Jetty","Dog Beach",32.7557,-117.2537,2,1,2,6,7,2,0,0,"J","Jetty sandbars at the San Diego River mouth. Runoff after rain."],
+["South Mission Jetty","South Mission",32.7602,-117.2547,2,1,2,6,6,2,0,0,"J","Wedging peaks beside the channel jetty."],
+["Mission Beach","",32.7705,-117.2537,2,0,2,4,6,2,0,0,"B","Long sand beach by Belmont Park. Full of swimmers in summer."],
+["PB Drive","Pacific Beach Drive",32.7872,-117.2557,3,0,2,4,6,2,0,0,"B","Beach break where Mission Beach meets Pacific Beach."],
+["Crystal Pier","The Pier",32.7965,-117.2575,1,1,2,4,6,2,1,0,"J","Sandbars beside the pilings. The best shape in central PB."],
+["Law Street","Law",32.8018,-117.2592,2,0,2,4,6,3,0,0,"B","Easygoing sandbar peaks at the north end of PB."],
+["Tourmaline","Tourmo",32.8045,-117.2625,1,0,2,6,6,6,0,0,"R","Soft longboard wave in a city surfing park. Friendly crowd of every age."],
+["Old Man's (Tourmaline)","",32.8056,-117.2652,3,0,2,6,6,6,0,0,"R","Mellow outside peak between Tourmaline and the Point."],
+["PB Point","The Point",32.8076,-117.2700,2,1,1,8,7,6,1,0,"P","Long rolling rights. The paddle thins the crowd."],
+["South Bird","",32.8136,-117.2749,3,1,1,8,7,8,1,0,"R","Reef peak south of the rock. Kelp keeps it smooth."],
+["Bird Rock","",32.8146,-117.2754,2,1,1,8,7,8,1,0,"R","Reef peaks either side of the rock. The stairs are sometimes closed."],
+["North Bird","",32.8157,-117.2759,3,2,1,8,7,8,1,0,"R","Faster peak north of the rock."],
+["Sun Gold Point","",32.8190,-117.2772,3,2,0,7,7,7,1,0,"R","Reef off Camino de la Costa. Rocky entry."],
+["Hermosa","",32.8215,-117.2785,3,2,0,7,7,7,1,0,"R","Reef near Hermosa Terrace. Lightly surfed."],
+["Big Rock","",32.8262,-117.2808,2,3,1,9,8,7,2,0,"R","Short, hollow left over a very shallow shelf."],
+["Simmons","",32.8288,-117.2822,3,2,1,8,8,7,1,0,"R","Reef on the south side of Windansea."],
+["Windansea","",32.8298,-117.2826,1,2,2,9,9,7,1,0,"R","La Jolla's best-known reef peak, with the surf shack on the beach."],
+["Little Point","",32.8320,-117.2824,3,2,1,8,8,6,1,0,"R","Reef just north of Windansea."],
+["Marine Street","Marine",32.8375,-117.2822,2,2,1,5,7,4,2,0,"S","Heavy shorebreak. A bodysurfing and bodyboard beach."],
+["Horseshoe","Shoe",32.8415,-117.2829,2,3,1,9,8,5,2,0,"R","Heavy, hollow reef peak on bigger winter swells."],
+["Hospitals","Hospital Point",32.8450,-117.2816,3,2,1,7,7,5,1,0,"R","Reef off Coast Boulevard. Quieter than its neighbors."],
+["Rockpile","",32.8466,-117.2795,3,2,0,7,7,4,1,0,"R","Reef near Casa cove. Needs size."],
+["Boomer","",32.8500,-117.2752,2,2,1,6,6,3,2,0,"S","Bodysurfing only. A hard-breaking wave over rock."],
+["La Jolla Cove","The Cove",32.8522,-117.2738,2,3,0,8,3,4,2,0,"P","Big-wave left that only breaks on the largest winter swells."],
+["La Jolla Shores","Shores",32.8578,-117.2594,1,0,2,4,5,2,1,0,"B","Soft waves over sand. Where the county learns to surf."],
+["Scripps Pier","Scripps",32.8663,-117.2562,1,1,2,6,7,2,1,0,"J","Sandbars both sides of the research pier."],
+["Black's: South Peak","",32.8772,-117.2540,3,2,2,10,10,2,2,0,"B","The southern canyon-fed peak, nearest the canyon road."],
+["Black's Beach","Blacks",32.8797,-117.2542,1,2,2,10,10,2,2,0,"B","Canyon-focused power. The heaviest beach break in the county."],
+["Black's: North Peak","",32.8826,-117.2545,3,2,1,9,10,2,2,0,"B","Northern peak below the glider port trail."],
+["Torrey Pines","",32.9332,-117.2608,2,1,1,5,7,2,0,0,"B","Long state beach with shifting peaks and space."],
+["11th Street","",32.9552,-117.2692,3,1,1,5,6,3,0,0,"B","Del Mar beach break, with reef showing on lower tides."],
+["15th Street","Del Mar",32.9592,-117.2697,1,1,2,6,6,3,0,0,"R","Del Mar's main peak, over sand and reef."],
+["Del Mar Rivermouth","Rivermouth",32.9737,-117.2712,2,1,1,6,6,2,1,0,"M","Sandbars at the San Dieguito River. Runoff after rain."],
+["Seascape","",32.9832,-117.2732,3,1,1,5,6,3,0,0,"B","Solana Beach stair access. Peaks under the bluffs."],
+["Fletcher Cove","Pillbox",32.9912,-117.2747,2,1,1,5,6,3,0,0,"B","Solana Beach's main beach. Sand over reef."],
+["Tabletops","",32.9985,-117.2782,2,2,1,8,7,5,1,0,"R","Flat reef shelf with a fast right. Low tide exposes rock."],
+["Seaside Reef","Seaside",33.0022,-117.2795,1,2,2,8,8,5,1,0,"R","Punchy reef peak with a competitive lineup."],
+["Georges","",33.0080,-117.2812,3,1,1,5,6,3,0,0,"B","Beach break along Cardiff's restaurant row."],
+["Suckouts","",33.0138,-117.2833,3,2,1,8,7,4,2,0,"R","Shallow, hollow section of Cardiff Reef at low tide."],
+["Cardiff Reef","",33.0152,-117.2838,1,1,2,8,7,4,0,0,"R","Long, friendly reef waves. A longboard favorite."],
+["Tippers","",33.0225,-117.2866,3,1,1,6,6,4,0,0,"R","Reef below the south end of the San Elijo campground."],
+["Turtles","",33.0243,-117.2872,3,1,1,6,6,4,0,0,"R","Campground reef between Tippers and Pipes."],
+["Pipes","",33.0268,-117.2880,1,1,2,7,7,4,0,0,"R","Reef and sand peaks at the campground's north end."],
+["Traps","",33.0295,-117.2892,3,1,1,6,6,4,0,0,"R","Reef between Pipes and Swami's."],
+["Swami's","",33.0347,-117.2930,1,2,2,9,9,5,1,0,"P","Classic right reef point below the temple. Crowded when good."],
+["Boneyard","",33.0377,-117.2962,3,2,0,7,7,4,1,0,"R","Reef north of Swami's, reached along the beach at lower tides."],
+["D Street","",33.0452,-117.2987,2,1,2,6,7,3,0,0,"B","Encinitas beach break with a local crew."],
+["Moonlight Beach","Moonlight",33.0478,-117.2992,2,0,2,4,6,2,0,0,"B","Family beach with gentle peaks."],
+["Stone Steps","",33.0562,-117.3022,2,1,1,6,7,3,0,0,"B","Stairway access. Little beach left at high tide."],
+["Beacon's","Beacons",33.0647,-117.3053,1,1,2,7,7,4,0,0,"R","Mellow reef and sand peaks below a switchback trail."],
+["Grandview","",33.0762,-117.3108,2,1,1,6,7,3,0,0,"B","Leucadia stair access. Peaks spread along the bluff."],
+["Ponto","Ponto Jetties",33.0868,-117.3138,1,1,2,6,7,2,0,0,"J","Jetty-groomed peaks at Batiquitos Lagoon."],
+["South Carlsbad Campground","",33.1040,-117.3212,3,1,1,5,7,2,0,0,"B","Miles of peaks below the campground bluffs."],
+["Terramar","",33.1292,-117.3362,2,1,1,7,7,4,0,0,"R","Soft reef point. Good for longboards."],
+["Warm Water Jetty","",33.1387,-117.3402,2,1,2,6,7,2,0,0,"J","Peaks beside the power plant outfall jetty."],
+["Tamarack","",33.1470,-117.3462,1,0,2,5,7,2,0,0,"J","Carlsbad's main break, beside the lagoon jetties."],
+["Pine Avenue","",33.1562,-117.3522,3,1,1,5,7,2,0,0,"B","Carlsbad Village beach break."],
+["Cassidy Street","",33.1702,-117.3632,3,1,1,5,7,2,0,0,"B","South Oceanside peaks at a street-end stairway."],
+["Buccaneer Beach","",33.1742,-117.3662,3,1,1,5,7,2,0,0,"B","Small south Oceanside beach with a park."],
+["Wisconsin Avenue","",33.1872,-117.3792,3,1,1,5,7,2,0,0,"B","Beach break south of the Oceanside pier."],
+["Oceanside Pier","",33.1937,-117.3855,1,1,2,6,8,2,1,0,"J","Sandbars both sides. Picks up plenty of swell."],
+["Oceanside Harbor","South Jetty",33.2042,-117.3952,1,1,2,7,8,2,0,0,"J","Jetty-shaped wedges. A swell magnet."],
+["DMJ","Del Mar Jetty",33.2135,-117.4025,3,2,0,7,8,2,1,1,"J","Jetty break on Camp Pendleton. Military access only."],
+["Trails","San Onofre Bluffs",33.3500,-117.5352,2,1,1,5,7,3,0,0,"B","Numbered bluff trails down to quiet beach break."],
+["Dogpatch","",33.3712,-117.5628,3,0,2,6,6,4,0,0,"R","The gentlest end of San Onofre. Beginners welcome."],
+["Old Man's","San Onofre, San O",33.3727,-117.5660,1,0,2,7,6,4,0,0,"R","Slow, rolling longboard reef with a tailgate culture."],
+["The Point (San Onofre)","",33.3745,-117.5692,3,1,2,7,7,4,0,0,"R","San Onofre's faster north end."],
+["Church","Churches",33.3782,-117.5772,2,1,1,8,7,4,0,0,"P","Long cobble point rights between San Onofre and Trestles."],
+["Middles","",33.3802,-117.5832,3,1,1,8,8,4,0,0,"R","Cobble peak between Church and Lowers."],
+["Lower Trestles","Lowers",33.3822,-117.5886,1,2,2,10,9,4,0,0,"R","Cobblestone point with a world-class peak. A long walk in."],
+["Upper Trestles","Uppers",33.3848,-117.5937,1,2,2,9,9,4,0,0,"P","Long rights over cobble near the county line."]
+];
+const TYPE={B:"Beach break",R:"Reef break",P:"Point break",J:"Pier or jetty break",M:"Rivermouth",S:"Shorebreak"};
+const DIFF=["Beginner","Intermediate","Advanced","Expert"],DCOL=["#5aae9c","#4f8fc9","#dd9a45","#c8553d"],CROWD=["Rare","Light","Busy"];
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+const seed=()=>RAW.map(r=>({id:slug(r[0]),name:r[0],aka:r[1],lat:r[2],lon:r[3],t:r[4],d:r[5],c:r[6],sf:r[7],sw:r[8],kp:r[9],hz:r[10],r:r[11],type:r[12],note:r[13]}));
+let spots=seed();
+const KEY="blown.v2.edits";let edits={moved:{},added:[],gone:[]};
+try{const e=JSON.parse(localStorage.getItem(KEY)||"null");if(e)edits=Object.assign(edits,e)}catch(e){}
+function applyEdits(){spots=seed().filter(s=>!edits.gone.includes(s.id)).concat(edits.added.filter(s=>!edits.gone.includes(s.id)));spots.forEach(s=>{const m=edits.moved[s.id];if(m){s.lon=m[0];s.lat=m[1];s.moved=1}})}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(edits))}catch(e){}}
+applyEdits();
+
+const W={sf:.45,sw:.40,kp:.15},WN={sf:"Sea floor",sw:"Swell",kp:"Kelp"};
+const st={rating:true,sat:false,crowd:false,haz:false,res:false,edit:false,sel:null,use:{sf:true,sw:true,kp:true}};
+function q(s){let a=0,w=0;for(const k in W)if(st.use[k]){a+=s[k]*W[k];w+=W[k]}return w?a/w:null}
+function fc(){return{type:"FeatureCollection",features:spots.map(s=>{const v=q(s);return{type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{id:s.id,name:s.name,t:s.t,d:s.d,c:s.c,hz:s.hz,qs:v==null?"":v.toFixed(1)}}})}}
+const $=id=>document.getElementById(id);
+window.addEventListener("error",e=>{const s=$("status");if(s)s.textContent="Error: "+(e.message||"script failed")+(e.lineno?" (line "+e.lineno+")":"")});
+
+if(!window.maplibregl){$("fail").style.display="flex";$("status").style.display="none"}
+else{
+const map=new maplibregl.Map({container:"map",style:"https://tiles.openfreemap.org/styles/positron",center:[-117.272,32.828],zoom:11.4,minZoom:8,maxBounds:[[-118.4,32.2],[-116.4,33.8]],attributionControl:{compact:true}});
+map.addControl(new maplibregl.NavigationControl({showCompass:false}),"top-right");
+map.on("error",e=>{if(!map.getSource("spots"))$("status").textContent="Map problem: "+((e&&e.error&&e.error.message)||"tiles are slow or blocked")});
+const MINZ={1:0,2:10.5,3:12.5},TIERS=[3,2,1];let FONT=["Noto Sans Regular"],FONTI=null;
+const set=(id,p,v)=>{try{if(map.getLayer(id))map.setPaintProperty(id,p,v)}catch(e){}};
+const vis=(id,on)=>{try{if(map.getLayer(id))map.setLayoutProperty(id,"visibility",on?"visible":"none")}catch(e){}};
+
+function restyle(){
+  map.getStyle().layers.forEach(l=>{const sl=l["source-layer"]||"";
+    if(l.type==="symbol"&&l.layout&&Array.isArray(l.layout["text-font"])&&typeof l.layout["text-font"][0]==="string"){const f=l.layout["text-font"];if(/italic/i.test(f[0]))FONTI=FONTI||f;else if(!/bold/i.test(f[0]))FONT=f}
+    if(l.type==="background")set(l.id,"background-color","#fdfdfb");
+    else if(l.type==="fill"){if(sl==="water")set(l.id,"fill-color","#cfe4f5");else if(sl==="building")set(l.id,"fill-color","#f0f2f2");else if(sl==="park"||sl==="landcover")set(l.id,"fill-color","#f1f6f0");else if(sl==="landuse")set(l.id,"fill-color","#f8f9f6")}
+    else if(l.type==="line"){if(sl==="waterway"||sl==="water")set(l.id,"line-color","#a9cdea");else if(sl==="transportation")set(l.id,"line-color","#dfe6ec")}
+    else if(l.type==="symbol"){set(l.id,"text-color",/water/.test(sl)?"#6f97bd":"#8494a6");set(l.id,"text-halo-color","#fdfdfb")}
+  });
+}
+
+map.on("load",()=>{
+  restyle();
+  const firstSym=(map.getStyle().layers.find(l=>l.type==="symbol")||{}).id;
+  map.addSource("sat",{type:"raster",tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],tileSize:256,maxzoom:19,attribution:"Imagery: Esri, Maxar, Earthstar Geographics"});
+  map.addLayer({id:"sat",type:"raster",source:"sat",layout:{visibility:"none"}},firstSym);
+  map.addSource("spots",{type:"geojson",data:fc()});
+  map.addSource("sel",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
+  map.addSource("zones",{type:"geojson",data:{type:"FeatureCollection",features:[
+    [-117.47,33.292,"Camp Pendleton: military land, no public beach access"],[-117.2405,32.676,"Naval Base Point Loma: no land access"],[-117.158,32.655,"Navy training beach: restricted"],[-117.2776,32.8474,"Children's Pool: seal rookery, seasonal closure"],[-117.266,32.861,"Marine reserve: no take"]
+  ].map(z=>({type:"Feature",geometry:{type:"Point",coordinates:[z[0],z[1]]},properties:{label:z[2]}}))}});
+  TIERS.forEach(t=>{const f=["==",["get","t"],t],mz=MINZ[t];
+    map.addLayer({id:"halo-"+t,type:"circle",source:"spots",filter:f,minzoom:mz,layout:{visibility:"none"},paint:{"circle-radius":["match",["get","c"],2,26,1,17,10],"circle-color":"#2f6fb0","circle-opacity":["match",["get","c"],2,.28,1,.16,.07],"circle-blur":.5}});
+    map.addLayer({id:"haz-"+t,type:"circle",source:"spots",filter:["all",f,[">",["get","hz"],0]],minzoom:mz,layout:{visibility:"none"},paint:{"circle-radius":15,"circle-color":"rgba(0,0,0,0)","circle-stroke-color":"#c24a34","circle-stroke-width":["match",["get","hz"],2,2.4,1.1]}});
+    map.addLayer({id:"pin-"+t,type:"circle",source:"spots",filter:f,minzoom:mz,paint:{"circle-radius":10,"circle-color":["match",["get","d"],0,DCOL[0],1,DCOL[1],2,DCOL[2],DCOL[3]],"circle-stroke-color":"#fdfdfb","circle-stroke-width":2}});
+    map.addLayer({id:"num-"+t,type:"symbol",source:"spots",filter:f,minzoom:mz,layout:{"text-field":["get","qs"],"text-font":FONT,"text-size":10,"text-allow-overlap":true,"text-ignore-placement":true},paint:{"text-color":"#fff"}});
+    map.addLayer({id:"lab-"+t,type:"symbol",source:"spots",filter:f,minzoom:mz,layout:{"text-field":["get","name"],"text-font":FONTI||FONT,"text-size":t===1?13.5:12.5,"text-variable-anchor":["left","right","top","bottom"],"text-radial-offset":1.15,"text-justify":"auto","text-optional":true},paint:{"text-color":"#1f3550","text-halo-color":"rgba(253,253,251,.92)","text-halo-width":1.6}});
+  });
+  map.addLayer({id:"selring",type:"circle",source:"sel",paint:{"circle-radius":17,"circle-color":"rgba(0,0,0,0)","circle-stroke-color":"#1f3550","circle-stroke-width":1.6}});
+  map.addLayer({id:"zones",type:"symbol",source:"zones",layout:{visibility:"none","text-field":["get","label"],"text-font":FONT,"text-size":11.5,"text-max-width":11,"text-allow-overlap":true},paint:{"text-color":"#a13b28","text-halo-color":"rgba(253,253,251,.95)","text-halo-width":1.8}});
+  const PINS=TIERS.map(t=>"pin-"+t);
+  map.on("click",e=>{const p=e.point,f=map.queryRenderedFeatures([[p.x-13,p.y-13],[p.x+13,p.y+13]],{layers:PINS});if(f.length)select(f[0].properties.id);else if(!st.edit)select(null)});
+  PINS.forEach(id=>{map.on("mouseenter",id,()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave",id,()=>map.getCanvas().style.cursor="")});
+  map.on("zoomend",status);map.on("moveend",status);
+  refresh();status();
+});
+
+function status(){const z=map.getZoom(),n=spots.filter(s=>z>=MINZ[s.t]).length;$("status").textContent=n<spots.length?n+" of "+spots.length+" spots shown. Zoom in for more.":"All "+spots.length+" spots shown";}
+function refresh(){
+  if(!map.getSource("spots"))return;
+  map.getSource("spots").setData(fc());
+  const s=spots.find(x=>x.id===st.sel);
+  map.getSource("sel").setData({type:"FeatureCollection",features:s?[{type:"Feature",geometry:{type:"Point",coordinates:[s.lon,s.lat]},properties:{}}]:[]});
+  const showNum=st.rating&&q(spots[0])!=null;
+  TIERS.forEach(t=>{set("pin-"+t,"circle-radius",showNum?10:6.5);vis("num-"+t,showNum);vis("halo-"+t,st.crowd);vis("haz-"+t,st.haz)});
+  vis("sat",st.sat);vis("zones",st.res);$("grain").classList.toggle("off",st.sat);
+  $("app").classList.toggle("editing",st.edit);
+  sheet();marker();
+}
+function select(id){st.sel=id;refresh()}
+
+let mk=null;
+function marker(){const s=spots.find(x=>x.id===st.sel);
+  if(st.edit&&s){if(!mk){mk=new maplibregl.Marker({draggable:true,color:"#c24a34"});mk.on("dragend",()=>{const ll=mk.getLngLat(),c=spots.find(x=>x.id===st.sel);if(!c)return;const a=edits.added.find(x=>x.id===c.id);if(a){a.lon=ll.lng;a.lat=ll.lat}else edits.moved[c.id]=[+ll.lng.toFixed(6),+ll.lat.toFixed(6)];save();applyEdits();refresh()})}
+    mk.setLngLat([s.lon,s.lat]).addTo(map)}
+  else if(mk){mk.remove()}}
+
+function sheet(){const el=$("sheet"),s=spots.find(x=>x.id===st.sel);if(!s){el.classList.remove("open");return}
+  const v=q(s),stamp=s.r?"Blown, but fenced":s.t===1?"Thoroughly blown":s.t===2?"Blown":"Blown, allegedly";
+  const bars=Object.keys(W).map(k=>'<button class="b'+(st.use[k]?"":" off")+'" data-k="'+k+'" aria-pressed="'+st.use[k]+'" title="Tap to include or leave out of the score"><span>'+WN[k]+'</span><u><s style="width:'+s[k]*10+'%"></s></u><span>'+s[k]+'</span></button>').join("");
+  const qt=!st.rating?'<div><div class="cap">Quality</div><div style="font-size:.85rem;color:#5f7892">Rating is off</div></div>':v==null?'<div><div class="cap">Quality</div><div style="font-size:.85rem;color:#5f7892">Tap a bar to score</div></div>':'<div><div class="cap">Quality</div><div class="big">'+v.toFixed(1)+'<small> /10</small></div></div>';
+  el.innerHTML='<button class="x" id="sx" aria-label="Close">&times;</button><h2></h2>'+(s.aka?'<p class="aka"></p>':'')+
+  '<div class="meta"><span class="pill" style="background:'+DCOL[s.d]+'">'+DIFF[s.d]+'</span>'+(s.r?'<span class="badge">Restricted access</span>':'')+'<span class="stamp">'+stamp+'</span></div>'+
+  '<div class="scores">'+qt+'<div class="bars">'+bars+'</div></div><p class="note"></p>'+
+  '<dl><dt>Wave</dt><dd>'+(TYPE[s.type]||"Not yet described")+'</dd><dt>Crowd</dt><dd>'+CROWD[s.c]+'</dd><dt>Hazards</dt><dd>'+["None noted","Take care","Serious"][s.hz]+'</dd></dl>'+
+  '<p class="conf">'+(s.moved||s.user?"Pin placed by you. ":"Pin position is approximate. ")+'First-pass notes, not yet researched or checked by locals.</p>';
+  el.querySelector("h2").textContent=s.name;if(s.aka)el.querySelector(".aka").textContent="also known as "+s.aka;el.querySelector(".note").textContent=s.note||"No notes yet.";
+  el.classList.add("open");
+  $("sx").onclick=()=>select(null);
+  el.querySelectorAll(".b").forEach(b=>b.onclick=()=>{st.use[b.dataset.k]=!st.use[b.dataset.k];refresh()});
+}
+
+[["rating","c-rating"],["sat","c-sat"],["crowd","c-crowd"],["haz","c-haz"],["res","c-res"],["edit","c-edit"]].forEach(a=>{$(a[1]).addEventListener("click",()=>{st[a[0]]=!st[a[0]];$(a[1]).setAttribute("aria-pressed",st[a[0]]);refresh()})});
+$("e-add").onclick=()=>{const c=map.getCenter(),n=($("newname").value||"New spot").trim(),id="u-"+slug(n)+"-"+Date.now().toString(36);edits.added.push({id:id,name:n,aka:"",lat:+c.lat.toFixed(6),lon:+c.lng.toFixed(6),t:3,d:1,c:0,sf:5,sw:5,kp:5,hz:0,r:0,type:"",note:"",user:1});save();applyEdits();$("newname").value="";select(id);status()};
+$("e-del").onclick=()=>{if(!st.sel)return;edits.gone.push(st.sel);save();applyEdits();select(null);status()};
+$("e-reset").onclick=()=>{edits={moved:{},added:[],gone:[]};save();applyEdits();select(null);status()};
+$("e-copy").onclick=()=>{const out=JSON.stringify(spots.map(s=>({name:s.name,aka:s.aka,lat:+s.lat.toFixed(6),lon:+s.lon.toFixed(6),tier:s.t,difficulty:s.d,crowd:s.c,moved:!!s.moved,added:!!s.user})),null,1),ta=$("e-out"),b=$("e-copy");
+  const fallback=()=>{ta.style.display="block";ta.value=out;ta.select();b.textContent="Select and copy below"};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(out).then(()=>{b.textContent="Copied";setTimeout(()=>b.textContent="Copy spot data",1500)},fallback);else fallback()};
+}
+</script>
+</body>
+</html>
